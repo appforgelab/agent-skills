@@ -31,8 +31,8 @@ reviewer approves.
 
 - **Use when:** an issue is written and you want it checked before work
   starts.
-- **Parameters:** the reviewer: `sol`, `opus`, `glm` or `muse`. Example:
-  `/issue-review-loop sol`.
+- **Parameters:** the reviewer — any model available in T3, such as `sol`,
+  `opus`, `neon`, `glm` or `muse`. Example: `/issue-review-loop sol`.
 - **Needs:** T3 Code.
 
 ### pr-review-loop
@@ -42,8 +42,8 @@ CI. Then another model reviews the PR in rounds, and the agent fixes or
 pushes back until the reviewer approves.
 
 - **Use when:** a feature is done and ready for review.
-- **Parameters:** the reviewer: `sol`, `opus`, `glm` or `muse`. Example:
-  `/pr-review-loop opus`.
+- **Parameters:** the reviewer — any model available in T3, such as `sol`,
+  `opus`, `neon`, `glm` or `muse`. Example: `/pr-review-loop opus`.
 - **Needs:** T3 Code.
 
 ### site-discovery
@@ -92,7 +92,8 @@ the app, so an outer loop can rate, fix and rate again.
     - **Platform:** `web`, `desktop`, `android` or `ios`.
     - **Screens and states:** for example Settings when signed out, signed in,
       after an error, and with large text. You can also ask for the whole app.
-    - **Raters:** `sol` and `opus` by default.
+    - **Raters:** `sol` and `opus` by default, or any models available in T3
+      that can inspect images (such as `neon`, `glm` or `muse`).
     - **Rubric:** the default criteria, or `ui-design`'s design rubric, with
       `DESIGN.md` identity.
     - **Constraints:** decisions the suggestions must respect, for example
