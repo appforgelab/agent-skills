@@ -24,10 +24,13 @@ the issue or pushed back, hand it back for review, in a loop.
 2. Start a review with T3's `delegate_task`:
    - target: the reviewer the user named (any model available in T3, such
      as `sol`, `opus`, `neon`, `glm` or `muse`). Find it with T3's
-     `orchestrator_capabilities` (pass the name as `search`). Prefer the
-     newest version, and the standard full model over orchestrator or
-     lighter variants such as Flash. If nothing matches, or it is still
-     unclear, ask the user which one. Set reasoning effort to `xhigh` where the model offers it; otherwise leave it unset.
+     `orchestrator_capabilities` (pass the name as `search`). Skip any
+     provider with `canRunChildTask: false`: a disabled one still lists its
+     models. Prefer the newest version, and the standard full model over
+     orchestrator or lighter variants such as Flash. If nothing matches, or
+     it is still unclear, ask the user which one. Set reasoning effort to
+     `xhigh` where the model offers it, otherwise `high`; leave it unset
+     when it offers neither.
    - prompt: the issue URL, and that the reviewer should review only (no
      edits, no comments), report only findings it would block on, and say
      explicitly if it would approve. It may add non-blocking observations
