@@ -31,7 +31,8 @@ and offer the defaults:
   signed out, signed in, an error, or the largest text size. For a whole app
   or site, list its screens and states from the code and have the user
   confirm the list.
-- **Raters:** sol and opus by default; any of sol, opus, glm or muse.
+- **Raters:** sol and opus by default; any model available in T3, such as
+  sol, opus, neon, glm or muse.
 - **Rubric:** the default five criteria, or `ui-design`'s design rubric —
   seven dimensions with anchors, identity among them and scored against the
   project's `DESIGN.md` — when the user asks for it. With no `DESIGN.md`,
@@ -74,8 +75,9 @@ and offer the defaults:
 3. **Measure.** Run the [measurement pre-pass](references/measure.md) on
    every shot, and check its overlays. It needs only the screenshots.
 4. **Rate.** Find each rater with T3's `orchestrator_capabilities` (pass its
-   name as `search`). Prefer the newest full model, with reasoning effort
-   `high` where it's offered. Start every rater at once with T3's
+   name as `search`). Prefer the newest standard full model (not lighter or
+   orchestrator variants), with reasoning effort `high` where it's offered.
+   Start every rater at once with T3's
    `delegate_task`, in `async` mode with a new `clientRequestId`. Use the
    prompt in [rating prompt](references/rating-prompt.md), filled in; with
    the `ui-design` rubric, swap that prompt's scoring block for
