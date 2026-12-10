@@ -75,17 +75,18 @@ and offer the defaults:
 3. **Measure.** Run the [measurement pre-pass](references/measure.md) on
    every shot, and check its overlays. It needs only the screenshots.
 4. **Rate.** Find each rater with T3's `orchestrator_capabilities` (pass its
-   name as `search`). Prefer the newest standard full model (not lighter or
-   orchestrator variants), with reasoning effort `high` where it's offered.
-   If a requested model can't inspect images through its provider, ask the
-   user for a replacement before delegating. Start every rater at once with
-   T3's `delegate_task`, in `async` mode with a new `clientRequestId`. Use
-   the prompt in [rating prompt](references/rating-prompt.md), filled in; with
-   the `ui-design` rubric, swap that prompt's scoring block for
+   name as `search`). Skip any provider with `canRunChildTask: false`: a
+   disabled one still lists its models. Prefer the newest standard full
+   model (not lighter or orchestrator variants), with reasoning effort
+   `high` where it's offered. If a requested model can't inspect images
+   through its provider, ask the user for a replacement before delegating.
+   Start every rater at once with T3's `delegate_task`, in `async` mode
+   with a new `clientRequestId`. Use the prompt in
+   [rating prompt](references/rating-prompt.md), filled in; with the
+   `ui-design` rubric, swap that prompt's scoring block for
    [ui-design's rating rubric](../ui-design/references/rating-rubric.md) and
-   fill in its token summary. Then
-   collect the results as T3 directs, without polling. If an answer ignores
-   the format, rerun that rater once.
+   fill in its token summary. Then collect the results as T3 directs,
+   without polling. If an answer ignores the format, rerun that rater once.
 5. **Triage.**
    - Merge points that several raters share.
    - Add the measured findings, each marked as a defect or as deliberate.
