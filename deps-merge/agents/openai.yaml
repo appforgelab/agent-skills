@@ -1,0 +1,3 @@
+interface:
+  display_name: "Dependency Merge"
+  short_description: "Merge Dependabot and Renovate PRs safely, cheapest first"

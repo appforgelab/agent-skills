@@ -1,7 +1,7 @@
 # agent-skills
 
 A skill is a folder of instructions that teaches a coding agent one workflow,
-such as merging Dependabot PRs or running a review loop. The agent loads a
+such as merging dependency PRs or running a review loop. The agent loads a
 skill when your request matches the skill's description, or when you call the
 skill by name. The skills here are written to work the same in every agent
 CLI: Claude Code, Codex and OpenCode, and so in T3 Code, which runs those
@@ -13,15 +13,16 @@ Call a skill by name, for example `/pr-review-loop opus` in Claude Code, or
 describe the task in plain words. The review and UI skills hand work to other
 models through T3 Code, so they need to run inside T3 Code.
 
-### dependabot-merge
+### deps-merge
 
-Merges the open Dependabot PRs one at a time: the cheapest and safest first,
-the riskiest last. It asks Dependabot to rebase each PR and merges only after
-fresh CI passes.
+Merges open Dependabot and Renovate PRs safely: the cheapest and safest first,
+the riskiest last. It handles `@dependabot rebase` one PR at a time for
+Dependabot, merges disjoint green Renovate PRs before triggering a Renovate
+refresh/next-batch run, and merges only after verified CI passes.
 
-- **Use when:** a batch of Dependabot PRs is waiting.
-- **Parameters:** none. If the repository has its own Dependabot notes, such
-  as `docs/dependabot-prs.md`, those override the defaults.
+- **Use when:** a batch of Dependabot or Renovate PRs is waiting.
+- **Parameters:** none (or name one updater, such as `renovate` or
+  `dependabot`). Repo-specific dependency docs override the defaults.
 
 ### issue-review-loop
 
