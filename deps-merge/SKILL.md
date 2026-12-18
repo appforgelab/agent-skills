@@ -85,7 +85,14 @@ Before merging any PR:
    base comparison
    (`gh api repos/<owner>/<repo>/compare/<base>...<head-sha>`).
 2. Require `MERGEABLE` / `CLEAN` and passing checks on that exact head SHA.
-   Never reuse a green run from before a head change.
+   Never reuse a green run from before a head change. A PR is **safe to merge
+   without rebasing** when `behind_by == 0`, or when `behind_by > 0` and no
+   commit merged since its base touched any manifest, lockfile, or local path
+   dependency in the same dependency resolution graph (for example, an
+   unrelated CI/docs commit or an isolated ecosystem). Whenever a merged change
+   could affect the same dependency resolution — including a constraint-only
+   manifest bump alongside another PR sharing that lockfile or workspace — or
+   independence is uncertain, rebase/refresh first.
 3. Merge with
    `gh pr merge <n> --squash --delete-branch --match-head-commit <head-sha>`.
    On a 5xx, check `gh pr view <n> --json state` first — it usually applied —
@@ -99,13 +106,14 @@ Before merging any PR:
 Each `@dependabot rebase` comment can trigger a full CI run, so never act on
 two Dependabot PRs in the same turn.
 
-1. If `behind_by == 0`, `MERGEABLE` / `CLEAN`, and all required checks pass on
-   the current head SHA, skip the rebase and merge. If current but checks are
-   pending or `UNSTABLE`, wait under the CI deadline. Route failures through
-   **Reading failures**.
-2. If behind its base, `DIRTY`, or needing a rebase under **Reading failures**,
-   record its head SHA and check run IDs, then comment `@dependabot rebase` on
-   this PR only.
+1. If `MERGEABLE` / `CLEAN`, passing required checks on the current head SHA,
+   and safe to merge without rebasing (above), skip `@dependabot rebase` and
+   merge. If safe from base changes but checks are pending or `UNSTABLE`, wait
+   under the CI deadline. Route failures through **Reading failures**.
+2. If behind a commit that could affect the same dependency resolution (or
+   independence is uncertain), `DIRTY`, or needing a rebase under **Reading
+   failures**, record its head SHA and check run IDs, then comment
+   `@dependabot rebase` on this PR only.
 3. Wait for the rebase under its deadline. A reaction, reply, or head movement
    after the comment counts as acknowledgment. If Dependabot says the PR is
    already up to date and the head is unchanged, recheck step 1 and merge if
@@ -126,15 +134,9 @@ two Dependabot PRs in the same turn.
 Check `.github/workflows/` and repo docs to see whether Renovate runs as a
 workflow-dispatched job or as a hosted app.
 
-1. **Merge safe green PRs first:** If a Renovate PR is `MERGEABLE` / `CLEAN`
-   with passing checks on its current head SHA, you can merge it when
-   `behind_by == 0` — or when `behind_by > 0` and no commit merged since its
-   base touched any manifest, lockfile, or local path dependency in the same
-   dependency resolution graph (for example, an unrelated CI/docs commit or an
-   isolated ecosystem). Whenever a merged change could affect the same
-   dependency resolution — including a constraint-only manifest bump alongside
-   another PR sharing that lockfile or workspace — refresh first. If
-   independence is uncertain, refresh.
+1. **Merge safe green PRs first:** If a Renovate PR is `MERGEABLE` / `CLEAN`,
+   passing checks on its current head SHA, and safe to merge without rebasing
+   (above), merge it before refreshing.
 2. **Refresh remaining PRs and pull the next batch:** Record current open
    Renovate PR numbers, head SHAs, and check run IDs before refreshing.
     - **Workflow-dispatched Renovate:** After merging the ready PRs in the
