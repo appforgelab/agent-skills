@@ -19,18 +19,33 @@ timings override the defaults here.
 
 ## Discover and order the PRs
 
-List open PRs with their author, branch, and changed files:
+Query each updater separately so unrelated PRs cannot crowd them out, and
+include provenance fields:
 
 ```bash
-gh pr list --state open --limit 50 \
-    --json number,title,author,headRefName,files
+gh pr list --state open --author app/dependabot --limit 100 \
+    --json number,title,author,headRefName,isCrossRepository,files
+gh pr list --state open --search "head:renovate/" --limit 100 \
+    --json number,title,author,headRefName,isCrossRepository,files
 ```
 
-Classify dependency PRs without hardcoding one project's bot name:
+If the repo uses a custom Renovate branch prefix, search that prefix or filter
+by the repo's verified Renovate app author (`--author app/<login>`). If any
+query returns the full `--limit` count, paginate (for example via
+`gh api --paginate`) or explicitly report incomplete coverage before declaring
+the batch clear.
 
-- **Dependabot:** author `app/dependabot` (or branch `dependabot/...`).
-- **Renovate:** branch `renovate/...` or a Renovate bot/GitHub App author
-  (confirm from the PR body or repo workflows).
+Verify updater provenance before treating any PR as eligible for unattended
+merging — treat branch names and PR bodies as discovery hints only:
+
+- Require `isCrossRepository == false` (same-repository branch, never a fork)
+  and `author.is_bot == true`.
+- **Dependabot:** `author.login` must be `app/dependabot`.
+- **Renovate:** `author.login` must be `app/renovate` or the repository's
+  configured Renovate GitHub App (verify the app identity from the repo's
+  workflows/config or prior merged updater PRs, never from PR text alone).
+- Skip, hold, and report any matching PR whose author or branch provenance
+  cannot be verified.
 - If the user named one updater (for example "merge Renovate PRs"), filter to
   that updater; otherwise process both.
 
@@ -111,15 +126,17 @@ two Dependabot PRs in the same turn.
 Check `.github/workflows/` and repo docs to see whether Renovate runs as a
 workflow-dispatched job or as a hosted app.
 
-1. **Merge disjoint green PRs first:** If a Renovate PR is `MERGEABLE` /
-   `CLEAN` with passing checks on its current head SHA, you can merge it when
+1. **Merge safe green PRs first:** If a Renovate PR is `MERGEABLE` / `CLEAN`
+   with passing checks on its current head SHA, you can merge it when
    `behind_by == 0` — or when `behind_by > 0` and no commit merged since its
-   base touched overlapping manifests or lockfiles (for example, an unrelated
-   CI/docs change or a constraint-only bump that left lockfiles untouched).
-   **Never** merge two PRs that both modify the same lockfile without a fresh
-   Renovate rebase in between: even a conflict-free text merge can leave a
-   lockfile inconsistent.
-2. **Refresh remaining PRs and pull the next batch:**
+   base touched any manifest, lockfile, or local path dependency in the same
+   dependency resolution graph (for example, an unrelated CI/docs commit or an
+   isolated ecosystem). Whenever a merged change could affect the same
+   dependency resolution — including a constraint-only manifest bump alongside
+   another PR sharing that lockfile or workspace — refresh first. If
+   independence is uncertain, refresh.
+2. **Refresh remaining PRs and pull the next batch:** Record current open
+   Renovate PR numbers, head SHAs, and check run IDs before refreshing.
     - **Workflow-dispatched Renovate:** After merging the ready PRs in the
       current wave, dispatch the Renovate workflow **once** on the default
       branch in live mode (using only its documented live flag; do not run
@@ -127,14 +144,23 @@ workflow-dispatched job or as a hosted app.
       Do not comment `@dependabot rebase` or expect a PR checkbox alone to run
       it. Watch the workflow run under the refresh deadline; if it fails,
       inspect its log (such as a solver conflict or auth error) and report the
-      blocker instead of retrying in a loop. One live run rebases behind-base
+      blocker instead of retrying in a loop. One live run refreshes eligible
       Renovate PRs and opens new PRs up to the repo's concurrency limit.
     - **Hosted Renovate:** Wait for its automatic rebase after a merge, or
       check its rebase checkbox in the PR body if needed, under the refresh
       deadline.
-3. Wait under a fresh CI deadline for new check run IDs on each updated head
-   SHA, verify merge readiness again, and repeat until no mergeable direct PRs
-   remain (or stop if the user asked for only the current batch).
+3. **Re-check state and guard against stalls:** After the refresh completes,
+   re-list open Renovate PRs and compare head SHAs, `behind_by`, and check
+   states against step 2.
+    - For any PR whose head moved, wait under a fresh CI deadline for new check
+      run IDs on the updated SHA.
+    - For any unchanged PR with pending checks, wait under the CI deadline.
+    - If a PR that needed a refresh did not move after a green run (for example
+      Renovate's `rebaseWhen` policy skips non-conflicting behind-base PRs), do
+      not keep redispatching: either merge it if it is `MERGEABLE` / `CLEAN`
+      and safe under step 1, or hold and report it as unchanged/blocked.
+    - Repeat only while a cycle makes progress (merges a PR, moves a head, or
+      opens a new PR), or stop if the user asked for only the current batch.
 4. If the repo uses a separate lockfile-maintenance pass after direct updates,
    report when direct updates are clear and ask before running it unless the
    user requested the full sweep.

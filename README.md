@@ -16,9 +16,9 @@ models through T3 Code, so they need to run inside T3 Code.
 ### deps-merge
 
 Merges open Dependabot and Renovate PRs safely: the cheapest and safest first,
-the riskiest last. It handles `@dependabot rebase` one PR at a time for
-Dependabot, merges disjoint green Renovate PRs before triggering a Renovate
-refresh/next-batch run, and merges only after verified CI passes.
+the riskiest last. It verifies bot provenance, handles `@dependabot rebase` one
+PR at a time for Dependabot, refreshes Renovate batches when dependency
+resolutions overlap, and merges only after verified CI passes.
 
 - **Use when:** a batch of Dependabot or Renovate PRs is waiting.
 - **Parameters:** none (or name one updater, such as `renovate` or
