@@ -59,6 +59,14 @@ Sort PRs without hardcoding the repo's layout:
 3. When uncertain, fall back to the risk ladder in 2, and say so in the report
    rather than presenting a guess as a measurement.
 
+When CI has a scarce resource that serializes runs — self-hosted runners bound
+to devices or hardware, a shared test environment, one deploy target — group
+the PRs by dependency resolution graph (the lockfile, or set of lockfiles, a
+bump re-resolves) as well as by cost. Each merge in a group forces a rebase of
+the PRs behind it in that group, so let only the next PR of each group reach
+the resource: cancel the runs of the others while their jobs on it are still
+queued, and list the cancellations in the report.
+
 When both updaters have open PRs, finish one updater's batch before refreshing
 the other so you do not trigger unnecessary rebases mid-run.
 
@@ -95,8 +103,11 @@ Before merging any PR:
    independence is uncertain, rebase/refresh first.
 3. Merge with
    `gh pr merge <n> --squash --delete-branch --match-head-commit <head-sha>`.
-   On a 5xx, check `gh pr view <n> --json state` first — it usually applied —
-   then retry once after ~60s if still ready.
+   Read the head SHA from the API in the same command that merges
+   (`head=$(gh pr view <n> --json headRefOid --jq .headRefOid)`); never type a
+   SHA from earlier output or from memory. On a 5xx, check
+   `gh pr view <n> --json state` first — it usually applied — then retry once
+   after ~60s if still ready.
 4. If push-to-base workflows include deploy jobs, watch the merge commit's own
    run on the base branch (`gh run list --branch <base> --commit <merge-sha>`)
    under the deploy deadline. PR checks say nothing about deployability.
@@ -112,20 +123,29 @@ two Dependabot PRs in the same turn.
    under the CI deadline. Route failures through **Reading failures**.
 2. If behind a commit that could affect the same dependency resolution (or
    independence is uncertain), `DIRTY`, or needing a rebase under **Reading
-   failures**, record its head SHA and check run IDs, then comment
-   `@dependabot rebase` on this PR only.
+   failures**, record its head SHA and check run IDs. Before commenting, look
+   for an active updater job (`gh run list --workflow "Dependabot Updates"`)
+   and wait until `mergeable` is no longer `UNKNOWN`; GitHub recomputes it for
+   open PRs right after a merge. After a merge, Dependabot rebases the PRs that
+   now conflict on its own, and a comment posted while an updater job is
+   running may be dropped without any reaction. Let the job finish, re-read the
+   head, and comment `@dependabot rebase` on this PR only if the head is still
+   the one you recorded.
 3. Wait for the rebase under its deadline. A reaction, reply, or head movement
-   after the comment counts as acknowledgment. If Dependabot says the PR is
+   after the comment counts as acknowledgment, and normally arrives within a
+   minute, together with a new Dependabot Updates run. If neither appears
+   within two minutes, the comment was dropped: go to step 4 at once rather
+   than waiting out the deadline. If Dependabot says the PR is
    already up to date and the head is unchanged, recheck step 1 and merge if
    ready, wait for pending checks, or report the blocker. If the branch moved
    but the PR head didn't, nudge GitHub with
    `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -f 'base=<base>'` and allow
    one more rebase window for fresh CI; if it doesn't start, hold and report.
-4. If ignored (no reaction, reply, or head change by the deadline), re-comment
-   once with a new rebase deadline. Never spam: queued rebases force-push
-   mid-run and restart CI. If it still won't stick, post from a browser already
-   signed in to GitHub (never enter credentials), or ask the user to comment
-   and move on to the next PR.
+4. If ignored (no reaction, reply, or head change by the deadline) or the
+   comment was dropped, re-comment once with a new rebase deadline. Never
+   spam: queued rebases force-push mid-run and restart CI. If it still won't
+   stick, post from a browser already signed in to GitHub (never enter
+   credentials), or ask the user to comment and move on to the next PR.
 5. After the head changes, wait under a fresh CI deadline for new check run IDs
    on the rebased SHA, then merge.
 
@@ -169,6 +189,10 @@ workflow-dispatched job or as a hosted app.
 
 ## Reading failures
 
+Decide which case a failure is from the failing step's own assertion, compared
+with the last green run of the same job. An error that also appears in passing
+runs is noise, not the cause.
+
 - Lockfile-looking failures (out of sync, lockfile conflicts, audit failures on
   a stale lock) → refresh via the updater (`@dependabot rebase` for Dependabot;
   live Renovate refresh for Renovate).
@@ -177,6 +201,20 @@ workflow-dispatched job or as a hosted app.
   hold the PR and report.
 - Failures unrelated to the diff (auth, timing, infra) → rerun failed jobs once
   (`gh run rerun <id> --failed`); if they persist, hold and report.
+- Never cancel a job already running on a shared self-hosted runner or device:
+  cancellation skips its cleanup and can leave state behind that fails the next
+  job. To free capacity, cancel a run only while its jobs on that resource are
+  still queued.
+- Failures caused by state a previous run left behind → rerun the failed jobs
+  once, and offer a separate PR that makes the job start from a clean state
+  instead of relying on its end-of-run cleanup.
+- A deploy job that fails within seconds with no runner assigned → read the
+  check-run annotations
+  (`gh api repos/<owner>/<repo>/check-runs/<job-id>/annotations`): the cause is
+  usually account-level, such as billing or a spending limit. That needs the
+  user: rerun once after they fix it, and until then hold the PRs whose merge
+  would start a deploy, unless the bump cannot reach what is deployed (a
+  dev-only dependency), and say so.
 - An audit failure that survives a fresh refresh may be an upstream pin with no
   fixed release available: hold and report; do not fight it.
 - A required SDK, runtime, or repository variable that is too old is a human
@@ -193,7 +231,8 @@ checkout to prune.
 
 ## Report
 
-At the end, report: merged PRs, held PRs with reasons, whether more queued
-updates remain behind a concurrency limit, local cleanup, follow-ups (such as a
-lockfile-maintenance pass), and anything that needs a human decision. For a
-timeout, report the pending stage and how long you waited.
+At the end, report: merged PRs, held PRs with reasons, any runs you cancelled
+and at what stage, whether more queued updates remain behind a concurrency
+limit, local cleanup, follow-ups (such as a lockfile-maintenance pass), and
+anything that needs a human decision. For a timeout, report the pending stage
+and how long you waited.
