@@ -114,8 +114,10 @@ Before merging any PR:
 
 ## Dependabot cycle (strictly one PR at a time)
 
-Each `@dependabot rebase` comment can trigger a full CI run, so never act on
-two Dependabot PRs in the same turn.
+Process the entire batch sequentially, not one PR per turn. Each
+`@dependabot rebase` can trigger a full CI run, so finish the current PR
+before starting another. After a wait, resume the same PR and batch without
+asking the user to continue.
 
 1. If `MERGEABLE` / `CLEAN`, passing required checks on the current head SHA,
    and safe to merge without rebasing (above), skip `@dependabot rebase` and
@@ -147,7 +149,13 @@ two Dependabot PRs in the same turn.
    stick, post from a browser already signed in to GitHub (never enter
    credentials), or ask the user to comment and move on to the next PR.
 5. After the head changes, wait under a fresh CI deadline for new check run IDs
-   on the rebased SHA, then merge.
+   on the rebased SHA, then recheck merge readiness before merging.
+
+After **any** merge, verify the applicable post-merge checks. After that, or
+when a PR is held for a PR-specific blocker, immediately select the next
+eligible PR and repeat. Re-list open PRs to catch newly unblocked updates;
+skip held PRs unless their blocker has cleared. Stop only when the requested
+batch is exhausted, a batch-wide safety rule applies, or the user asks to stop.
 
 ## Renovate cycle
 
