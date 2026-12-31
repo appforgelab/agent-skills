@@ -197,9 +197,9 @@ workflow-dispatched job or as a hosted app.
 
 ## Reading failures
 
-Decide which case a failure is from the failing step's own assertion, compared
-with the last green run of the same job. An error that also appears in passing
-runs is noise, not the cause.
+Compare each failing step with the last green run of the same job. Errors
+also present in passing runs are noise. For cancellations, check the
+annotations: a job timeout is not a manual cancellation.
 
 - Lockfile-looking failures (out of sync, lockfile conflicts, audit failures on
   a stale lock) → refresh via the updater (`@dependabot rebase` for Dependabot;
@@ -207,15 +207,23 @@ runs is noise, not the cause.
 - Failures caused by the bump (compile, analyze, tests) → fix the code in a
   separate PR if the fix is small (never push to the bot branch), otherwise
   hold the PR and report.
-- Failures unrelated to the diff (auth, timing, infra) → rerun failed jobs once
-  (`gh run rerun <id> --failed`); if they persist, hold and report.
+- Transient PR CI failures unrelated to the diff (including runner issues
+  and timeouts) → automatically rerun only failed jobs
+  (`gh run rerun <id> --failed`) after the run finishes. First verify the head
+  is unchanged and no retry is already queued or running. Respect intentional
+  cancellations. Watch each new attempt under its own CI deadline.
+- Reassess each attempt: a retry can fail for a different reason. Retry
+  transient failures without asking for permission or imposing a fixed
+  count. If the same failure repeats without progress, investigate and retry
+  only when there's reason to expect a different result. Otherwise hold that
+  PR, report the blocker and continue the batch.
 - Never cancel a job already running on a shared self-hosted runner or device:
   cancellation skips its cleanup and can leave state behind that fails the next
   job. To free capacity, cancel a run only while its jobs on that resource are
   still queued.
-- Failures caused by state a previous run left behind → rerun the failed jobs
-  once, and offer a separate PR that makes the job start from a clean state
-  instead of relying on its end-of-run cleanup.
+- For state left behind by a previous run, apply the same retry guidance and
+  offer a separate PR that makes the job start from a clean state instead of
+  relying on its end-of-run cleanup.
 - A deploy job that fails within seconds with no runner assigned → read the
   check-run annotations
   (`gh api repos/<owner>/<repo>/check-runs/<job-id>/annotations`): the cause is
